@@ -59,11 +59,11 @@ Luego editar `.env` con `BCCH_USUARIO`, `BCCH_PASSWORD` y `FRED_API_KEY`. El arc
 
 La extracción usa una fecha de corte fija para que todos obtengan exactamente la misma base:
 ```bash
-python src/carga_db.py --hasta 2026-08-31
+python src/carga_db.py --hasta 2026-10-31
 ```
 Esto descarga las series desde las APIs, crea `data/coyuntura.db` con el esquema de `sql/Esquema.sql` y carga las observaciones. Revisar en la salida que todas las series aparezcan con `[OK]`.
 
-Fecha de corte del Hito 2 es 2026-08-31. Si se omite `--hasta`, se usa la fecha de hoy y la base cambia cada día.
+Fecha de corte del proyecto es  2026-10-31. Si se omite `--hasta`, se usa la fecha de hoy y la base cambia cada día.
 
 4. Verificar las consultas SQL
 ```bash
@@ -86,6 +86,6 @@ Crea la vista `vista_monitor` en `data/coyuntura.db`, con variaciones interanual
 ### Probar sin credenciales
 Para verificar que el pipeline funciona antes de tener las claves de las APIs:
 ```bash
-python src/carga_db.py --demo --hasta 2026-08-31
+python src/carga_db.py --demo --hasta 2026-10-31
 ```
 Los datos del modo demo son sintéticos y sin significado económico osea que sirven solo para probar el pipeline, nunca para analizar.
