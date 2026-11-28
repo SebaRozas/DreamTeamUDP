@@ -31,7 +31,7 @@ def cargar_panel_mensual():
     df = df.rename(columns=NOMBRES)[list(NOMBRES.values())]
     df.columns.name = None
 
-    # De diario a mensual (criterio del cuaderno U2-06):
+    # De diario a mensual:
     # - Dólar y WTI: promedio del mes, que es lo que se usa para indicadores macro.
     # - TPM: último dato del mes, porque es la tasa vigente al cierre; el promedio
     #   mezclaría la tasa anterior y la nueva en los meses con reunión de política.
