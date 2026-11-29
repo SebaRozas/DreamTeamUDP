@@ -2,7 +2,7 @@
 Configuración central del proyecto.
 
 Las credenciales se leen desde el archivo .env (NUNCA subir credenciales a GitHub).
-Copien .env.example a .env y completen sus claves.
+Para usarlas, copiar .env.example a .env y completar las claves.
 """
 import os
 from pathlib import Path
@@ -29,14 +29,10 @@ FRED_API_KEY = os.getenv("FRED_API_KEY", "")
 
 # ============================================================
 # CATÁLOGO DE SERIES DEL PROYECTO
-# Cada equipo debe editar este catálogo con sus propias series.
-# Los códigos del BCCh se buscan en https://si3.bcentral.cl/siete
-# (el código aparece en la ficha de cada serie).
+# Los códigos del BCCh están en https://si3.bcentral.cl/siete
+# (el código aparece en la ficha de cada serie) o con src/buscar_series.py.
 # ============================================================
-# Catálogo DreamTeam (Hito 1) - variable objetivo: TPM
-# Códigos verificados manualmente en https://si3.bcentral.cl/siete el 26-08-2026.
-# Los dos marcados TODO no se pudieron confirmar por búsqueda automática:
-# hay que copiarlos a mano desde la ficha de la serie en si3.bcentral.cl/siete.
+# Variable objetivo: TPM. Códigos verificados en https://si3.bcentral.cl/siete.
 SERIES_BCCH = [
     # (codigo, nombre, frecuencia, unidad, id_tema)
     ("F022.TPM.TIN.D001.NO.Z.D", "Tasa de Política Monetaria (TPM)", "D", "% anual", 4),

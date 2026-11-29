@@ -1,12 +1,11 @@
 -- ============================================================
 -- Consultas SQL -- Monitor de Coyuntura y Proyeccion de la TPM
--- Equipo DreamTeam (Sebastian Rozas, Sofia Vergara, Natalia Luco)
 -- Pregunta de investigacion: cual es la trayectoria proyectada
 -- para la TPM a un horizonte de 24 meses estimada mediante
 -- indicadores macroeconomicos que permitan explicar el
 -- movimiento de la variable.
 -- Validadas contra data/coyuntura.db con el catalogo de 14 series
--- BCCh/FRED definido en el Hito 1.
+-- BCCh/FRED definido en src/config.py.
 -- Tecnicas: JOIN, GROUP BY y funciones de ventana (LAG, AVG OVER).
 -- ============================================================
 

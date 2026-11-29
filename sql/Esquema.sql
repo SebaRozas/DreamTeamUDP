@@ -1,7 +1,6 @@
 -- ============================================================
 -- Esquema de la base de datos -- Monitor de Coyuntura y
--- Proyeccion de la TPM (Hito 2)
--- Equipo DreamTeam (Sebastian Rozas, Sofia Vergara, Natalia Luco)
+-- Proyeccion de la TPM
 -- 3 tablas relacionadas: temas (1) -> series (muchas) -> 
 -- observaciones (muchas por serie). Diseñado para evitar
 -- duplicar el nombre del tema en cada fila de datos.

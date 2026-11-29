@@ -6,13 +6,13 @@ Fuentes soportadas:
   - FRED (Federal Reserve Bank of St. Louis)
 
 Incluye además un MODO DEMO que genera series sintéticas con la misma
-estructura, para que puedan probar el pipeline completo (base de datos,
-SQL, análisis, Power BI) ANTES de tener sus credenciales.
+estructura, para probar el pipeline completo (base de datos, SQL y
+análisis) sin credenciales.
 
 Uso desde la raíz del repositorio:
     python src/extraccion.py                      # usa las APIs (requiere .env)
     python src/extraccion.py --demo               # genera datos sintéticos de prueba
-    python src/extraccion.py --hasta 2026-07-31   # fija la fecha de corte
+    python src/extraccion.py --hasta 2026-10-31   # fija la fecha de corte
 """
 from __future__ import annotations
 
@@ -165,8 +165,8 @@ def extraer_todo(
     Devuelve un diccionario {codigo: DataFrame(fecha, valor)}.
 
     Nota: si una serie falla, se informa y se continúa con las demás. El
-    proceso termina sin error aunque falten series, así que revisen la
-    salida y cuenten los [OK].
+    proceso termina sin error aunque falten series, por lo que hay que
+    revisar que todas aparezcan con [OK].
     """
     resultados: dict[str, pd.DataFrame] = {}
     catalogo = config.SERIES_BCCH + config.SERIES_FRED

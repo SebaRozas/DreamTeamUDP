@@ -9,7 +9,7 @@ Flujo:
 Uso desde la raíz del repositorio:
     python src/carga_db.py                      # extrae desde APIs y carga
     python src/carga_db.py --demo               # carga datos sintéticos de prueba
-    python src/carga_db.py --hasta 2026-07-31   # fija la fecha de corte
+    python src/carga_db.py --hasta 2026-10-31   # fija la fecha de corte
 """
 from __future__ import annotations
 
