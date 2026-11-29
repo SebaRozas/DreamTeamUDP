@@ -114,10 +114,13 @@ ANCLAS_INFLACION_IPOM = {   # IPC, variación anual (%)
     "2027-12": 2.8,         # Tabla 1, IPC diciembre 2027
     "2028-12": 3.0,         # Tabla 1, IPC diciembre 2028
 }
-PIB_IPOM = {2026: 0.5, 2027: 2.5, 2028: 2.75}      # Tabla 3, centro de cada rango de crecimiento
+PIB_IPOM_RANGO = {2026: (0.25, 0.75), 2027: (2.0, 3.0), 2028: (2.25, 3.25)}   # Tabla 3, rangos de crecimiento del PIB
+PIB_IPOM = {a: (lo + hi) / 2 for a, (lo, hi) in PIB_IPOM_RANGO.items()}         # centro de cada rango
 FED_IPOM = {2026: 3.8, 2027: 4.0, 2028: 3.8}       # Tabla II.2, promedio anual (rango superior)
 INFLACION_LARGO_PLAZO = 3.0                        # Tabla 1: IPC "en torno a 2 años" = 3,0% (meta)
 DEPRECIACION_ESPERADA_IPOM = 0.0                   # Tipo de cambio real en su valor de largo plazo (IPoM)
+TASA_NEUTRAL_BCCH = 4.25                           # TPM neutral nominal, IPoM dic-2025, Recuadro II.2 (rango 3,75-4,75%)
+MESES_CONVERGENCIA_EXPECTATIVAS = 12               # meses en que las expectativas pasan del último dato a la trayectoria del IPoM
 
 
 def trayectoria_inflacion(df, hasta):
@@ -135,8 +138,9 @@ def supuestos_ipom(df, horizonte=24):
     """Trayectoria mensual de las variables de la regla según el escenario central del IPoM.
 
     - Inflación (IPC_ia): línea recta entre el último dato real y las anclas del IPoM.
-    - Expectativas a 11 meses (EEE_11m): la inflación que el IPoM proyecta 11 meses más adelante,
-      es decir, se supone que el mercado espera lo mismo que proyecta el Banco Central.
+    - Expectativas a 11 meses (EEE_11m): parten del último dato de la encuesta y convergen en 12 meses
+      a la inflación que el IPoM proyecta 11 meses más adelante (el mercado termina esperando lo mismo
+      que proyecta el Banco Central, sin un salto artificial el primer mes).
     - Imacec y Fed: valor anual del IPoM para cada mes del año.
     - Depreciación esperada: cero. El IPoM supone que el tipo de cambio real se ubica en sus valores
       de largo plazo, sin depreciación esperada. Mantener el último dato (-58 pesos en sep-2026, bajo
@@ -145,9 +149,11 @@ def supuestos_ipom(df, horizonte=24):
     ultimo = df.index[-1]
     meses = pd.period_range(ultimo + 1, periods=horizonte, freq="M")
     inflacion = trayectoria_inflacion(df, hasta=meses[-1] + 11)
+    # Peso del último dato observado: baja linealmente de 1 a 0 en MESES_CONVERGENCIA_EXPECTATIVAS meses
+    peso_ultimo = np.clip(1 - np.arange(1, horizonte + 1) / MESES_CONVERGENCIA_EXPECTATIVAS, 0, 1)
     return pd.DataFrame({
         "IPC_ia": inflacion.loc[meses].values,
-        "EEE_11m": inflacion.loc[meses + 11].values,
+        "EEE_11m": peso_ultimo * df.loc[ultimo, "EEE_11m"] + (1 - peso_ultimo) * inflacion.loc[meses + 11].values,
         "Imacec_ia": [PIB_IPOM[m.year] for m in meses],
         "FedFunds": [FED_IPOM[m.year] for m in meses],
         "dep_esperada": DEPRECIACION_ESPERADA_IPOM,
@@ -155,7 +161,7 @@ def supuestos_ipom(df, horizonte=24):
 
 
 def proyectar_taylor(modelo, df, supuestos, cols=X_COLS_TAYLOR, col_expectativas="EEE_11m"):
-    """Proyección recursiva de la TPM con la regla estimada (`modelo`, MCO sobre `cols`).
+    """Proyección recursiva de la TPM con la regla estimada (`modelo` o sus coeficientes, sobre `cols`).
 
     Cada mes usa la TPM proyectada el mes anterior; las demás variables salen de los datos
     reales mientras existen y, después, de los supuestos, siempre con su rezago de publicación.
@@ -163,8 +169,49 @@ def proyectar_taylor(modelo, df, supuestos, cols=X_COLS_TAYLOR, col_expectativas
     real = df.assign(dep_esperada=df["TCN_11m"] - df["Dolar"])
     base = pd.concat([real[["TPM", "IPC_ia", col_expectativas, "Imacec_ia", "FedFunds", "dep_esperada"]],
                       supuestos])
-    b = modelo.params
+    b = modelo.params if hasattr(modelo, "params") else modelo   # acepta el modelo o sus coeficientes
     for t in supuestos.index:
         x = variables_taylor(base.loc[:t], col_expectativas).loc[t, cols]
         base.loc[t, "TPM"] = b["const"] + (b[cols] * x).sum()
     return base.loc[supuestos.index, "TPM"].astype(float)
+
+
+def escenarios_ipom(df, horizonte=24, shock_expectativas=None):
+    """Supuestos del escenario central y de los dos escenarios de riesgo del corredor de TPM del IPoM.
+
+    - Alto (límite superior del corredor): inflación más persistente y economía más dinámica.
+      Expectativas a 11 meses más altas en `shock_expectativas` puntos y PIB en el techo del rango del IPoM.
+    - Bajo (límite inferior): demanda interna más débil y menores presiones inflacionarias.
+      Expectativas más bajas en `shock_expectativas` puntos y PIB en el piso del rango del IPoM.
+
+    shock_expectativas: por defecto, una desviación estándar de las expectativas a 11 meses fuera
+    de 2020-2023 (variación en períodos normales, sin la pandemia ni el ciclo inflacionario).
+    """
+    if shock_expectativas is None:
+        normal = ~df.index.year.isin([2020, 2021, 2022, 2023])
+        shock_expectativas = df.loc[normal, "EEE_11m"].std()
+    central = supuestos_ipom(df, horizonte)
+    alto, bajo = central.copy(), central.copy()
+    alto["EEE_11m"] += shock_expectativas
+    bajo["EEE_11m"] -= shock_expectativas
+    alto["Imacec_ia"] = [PIB_IPOM_RANGO[m.year][1] for m in central.index]
+    bajo["Imacec_ia"] = [PIB_IPOM_RANGO[m.year][0] for m in central.index]
+    return {"Central": central, "Alto": alto, "Bajo": bajo}, shock_expectativas
+
+
+def anclar_a_neutral(modelo, neutral=TASA_NEUTRAL_BCCH, imacec_largo_plazo=PIB_IPOM[2028],
+                     dep_largo_plazo=DEPRECIACION_ESPERADA_IPOM):
+    """Coeficientes de la regla con la constante ajustada para que converja a la tasa neutral.
+
+    La constante estimada resume el promedio de la muestra 2011-2026, con muchos años de TPM baja,
+    y lleva a la regla a una tasa de largo plazo de ~3,15% (Apablaza y Villena, 2026, obtienen
+    3,14% y la interpretan igual: un intercepto de la muestra, no una tasa neutral). Para proyectar
+    se reemplaza por la que hace que, con las expectativas en la meta, la actividad en su supuesto
+    de largo plazo y sin depreciación esperada, la TPM converja a la tasa neutral del Banco Central.
+    Los coeficientes de respuesta no cambian.
+    """
+    b = modelo.params.copy()
+    b["const"] = (neutral * (1 - b["TPM_lag1"])
+                  - b["imacec_lag2"] * imacec_largo_plazo
+                  - b["dep_lag1"] * dep_largo_plazo)
+    return b
