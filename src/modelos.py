@@ -144,7 +144,7 @@ def supuestos_ipom(df, horizonte=24):
     - Imacec y Fed: valor anual del IPoM para cada mes del año.
     - Depreciación esperada: cero. El IPoM supone que el tipo de cambio real se ubica en sus valores
       de largo plazo, sin depreciación esperada. Mantener el último dato (-58 pesos en sep-2026, bajo
-      el percentil 10 histórico) llevaría la proyección a una TPM de largo plazo de 1,3%.
+      el percentil 10 histórico) llevaría la TPM a cerca de 2,7% en sep-2028.
     """
     ultimo = df.index[-1]
     meses = pd.period_range(ultimo + 1, periods=horizonte, freq="M")

@@ -28,7 +28,7 @@ DreamTeamUDP/
 │   ├── preparacion.py        # Base mensual común que usan todos los notebooks
 │   ├── evaluacion.py         # Métricas (RMSE, MAE, R2 fuera de muestra), benchmark y walk-forward
 │   ├── modelos.py            # Regla de Taylor, ARIMA y supuestos de proyección (IPoM)
-|   ├── dashboard.py          # Genera el dashboard en dashboard/
+│   ├── dashboard.py          # Genera el dashboard en dashboard/
 │   ├── buscar_series.py      # Busca códigos de series en el catálogo del BCCh
 │   └── exportar_powerbi.py   # Crea la vista vista_monitor en la base (variaciones en SQL)
 ├── sql/
