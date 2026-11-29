@@ -13,30 +13,54 @@ from statsmodels.tsa.statespace.sarimax import SARIMAX
 
 META = 3.0
 
-# Regla de Taylor: variables con sus rezagos de publicación
-X_COLS_TAYLOR = ["TPM_lag1", "brecha_pi_lag2", "brecha_e_lag1", "imacec_lag2", "fed_lag1"]
+# Regla de Taylor: especificación principal. Responde a las expectativas de inflación a 11 meses,
+# a la actividad y a la depreciación esperada, con suavizamiento (TPM rezagada). Sigue la función
+# de reacción preferida de Apablaza y Villena (2026, OCEC UDP, DT N°44), en frecuencia mensual.
+X_COLS_TAYLOR = ["TPM_lag1", "brecha_e_lag1", "imacec_lag2", "dep_lag1"]
+
+# Especificación inicial (expectativas a 23 meses, inflación observada y Fed), para comparar
+X_COLS_TAYLOR_INICIAL = ["TPM_lag1", "brecha_pi_lag2", "brecha_e_lag1", "imacec_lag2", "fed_lag1"]
 
 
-def construir_datos_taylor(df):
-    """Arma la TPM y las variables de la regla con sus rezagos de publicación.
+def variables_taylor(base, col_expectativas="EEE_11m"):
+    """Variables candidatas de la regla, cada una con su rezago de publicación.
 
-    IPC e Imacec entran con 2 meses (se publican con ~1 mes de desfase); expectativas
-    (EEE) y Fed Funds con 1 mes; la TPM rezagada recoge el suavizamiento.
+    IPC e Imacec entran con 2 meses (se publican con ~1 mes de desfase). Las variables de la
+    EEE (expectativas de inflación y depreciación esperada) y la Fed entran con 1 mes.
+    `base` debe tener TPM, IPC_ia, Imacec_ia, FedFunds, dep_esperada y la columna de expectativas.
     """
-    X = pd.DataFrame({
-        "TPM_lag1": df["TPM"].shift(1),
-        "brecha_pi_lag2": (df["IPC_ia"] - META).shift(2),
-        "brecha_e_lag1": (df["EEE_23m"] - META).shift(1),
-        "imacec_lag2": df["Imacec_ia"].shift(2),
-        "fed_lag1": df["FedFunds"].shift(1),
+    return pd.DataFrame({
+        "TPM_lag1": base["TPM"].shift(1),
+        "brecha_pi_lag2": (base["IPC_ia"] - META).shift(2),
+        "brecha_e_lag1": (base[col_expectativas] - META).shift(1),
+        "imacec_lag2": base["Imacec_ia"].shift(2),
+        "fed_lag1": base["FedFunds"].shift(1),
+        "dep_lag1": base["dep_esperada"].shift(1),
     })
-    return pd.concat([df["TPM"], X], axis=1).dropna()
 
 
-def predictor_taylor(train, test):
-    """Regla de Taylor por MCO. Los errores Newey-West no cambian el pronóstico."""
-    modelo = sm.OLS(train["TPM"], sm.add_constant(train[X_COLS_TAYLOR])).fit()
-    return modelo.predict(sm.add_constant(test[X_COLS_TAYLOR], has_constant="add"))
+def construir_datos_taylor(df, col_expectativas="EEE_11m"):
+    """TPM y variables de la regla a partir del panel mensual.
+
+    La depreciación esperada es el tipo de cambio esperado a 11 meses (EEE) menos el
+    observado, en pesos por dólar: positiva cuando el mercado espera que el peso se deprecie.
+    """
+    base = df.assign(dep_esperada=df["TCN_11m"] - df["Dolar"])
+    return pd.concat([df["TPM"], variables_taylor(base, col_expectativas)], axis=1).dropna()
+
+
+def crear_predictor_taylor(cols=X_COLS_TAYLOR):
+    """Regla de Taylor por MCO con las variables `cols`. Los errores Newey-West no cambian el pronóstico."""
+    cols = list(cols)
+
+    def ajustar_predecir(train, test):
+        modelo = sm.OLS(train["TPM"], sm.add_constant(train[cols])).fit()
+        return modelo.predict(sm.add_constant(test[cols], has_constant="add"))
+
+    return ajustar_predecir
+
+
+predictor_taylor = crear_predictor_taylor()   # especificación principal
 
 
 def crear_predictor_arima(order=(2, 1, 1), reestimar_cada_mes=False):
@@ -90,28 +114,57 @@ ANCLAS_INFLACION_IPOM = {   # IPC, variación anual (%)
     "2027-12": 2.8,         # Tabla 1, IPC diciembre 2027
     "2028-12": 3.0,         # Tabla 1, IPC diciembre 2028
 }
-EEE_IPOM = 3.0                                     # Resumen: expectativas a 2 años en torno a 3%
 PIB_IPOM = {2026: 0.5, 2027: 2.5, 2028: 2.75}      # Tabla 3, centro de cada rango de crecimiento
 FED_IPOM = {2026: 3.8, 2027: 4.0, 2028: 3.8}       # Tabla II.2, promedio anual (rango superior)
+INFLACION_LARGO_PLAZO = 3.0                        # Tabla 1: IPC "en torno a 2 años" = 3,0% (meta)
+DEPRECIACION_ESPERADA_IPOM = 0.0                   # Tipo de cambio real en su valor de largo plazo (IPoM)
+
+
+def trayectoria_inflacion(df, hasta):
+    """IPC anual mensual: línea recta entre el último dato real y las anclas del IPoM; 3% después."""
+    ultimo = df.index[-1]
+    inflacion = pd.Series(np.nan, index=pd.period_range(ultimo, hasta, freq="M"))
+    inflacion[ultimo] = df.loc[ultimo, "IPC_ia"]
+    for mes, valor in ANCLAS_INFLACION_IPOM.items():
+        inflacion[pd.Period(mes, freq="M")] = valor
+    inflacion[inflacion.index > pd.Period(max(ANCLAS_INFLACION_IPOM), freq="M")] = INFLACION_LARGO_PLAZO
+    return inflacion.interpolate()
 
 
 def supuestos_ipom(df, horizonte=24):
     """Trayectoria mensual de las variables de la regla según el escenario central del IPoM.
 
-    Inflación: línea recta entre el último dato real y las anclas del IPoM.
-    Expectativas: constante. Imacec y Fed: valor anual del IPoM para cada mes del año.
+    - Inflación (IPC_ia): línea recta entre el último dato real y las anclas del IPoM.
+    - Expectativas a 11 meses (EEE_11m): la inflación que el IPoM proyecta 11 meses más adelante,
+      es decir, se supone que el mercado espera lo mismo que proyecta el Banco Central.
+    - Imacec y Fed: valor anual del IPoM para cada mes del año.
+    - Depreciación esperada: cero. El IPoM supone que el tipo de cambio real se ubica en sus valores
+      de largo plazo, sin depreciación esperada. Mantener el último dato (-58 pesos en sep-2026, bajo
+      el percentil 10 histórico) llevaría la proyección a una TPM de largo plazo de 1,3%.
     """
     ultimo = df.index[-1]
     meses = pd.period_range(ultimo + 1, periods=horizonte, freq="M")
-    fin = max(meses[-1], pd.Period(max(ANCLAS_INFLACION_IPOM), freq="M"))
-    inflacion = pd.Series(np.nan, index=pd.period_range(ultimo, fin, freq="M"))
-    inflacion[ultimo] = df.loc[ultimo, "IPC_ia"]
-    for mes, valor in ANCLAS_INFLACION_IPOM.items():
-        inflacion[pd.Period(mes, freq="M")] = valor
-    inflacion = inflacion.interpolate()
+    inflacion = trayectoria_inflacion(df, hasta=meses[-1] + 11)
     return pd.DataFrame({
-        "IPC_ia": inflacion.loc[meses],
-        "EEE_23m": EEE_IPOM,
+        "IPC_ia": inflacion.loc[meses].values,
+        "EEE_11m": inflacion.loc[meses + 11].values,
         "Imacec_ia": [PIB_IPOM[m.year] for m in meses],
         "FedFunds": [FED_IPOM[m.year] for m in meses],
+        "dep_esperada": DEPRECIACION_ESPERADA_IPOM,
     }, index=meses)
+
+
+def proyectar_taylor(modelo, df, supuestos, cols=X_COLS_TAYLOR, col_expectativas="EEE_11m"):
+    """Proyección recursiva de la TPM con la regla estimada (`modelo`, MCO sobre `cols`).
+
+    Cada mes usa la TPM proyectada el mes anterior; las demás variables salen de los datos
+    reales mientras existen y, después, de los supuestos, siempre con su rezago de publicación.
+    """
+    real = df.assign(dep_esperada=df["TCN_11m"] - df["Dolar"])
+    base = pd.concat([real[["TPM", "IPC_ia", col_expectativas, "Imacec_ia", "FedFunds", "dep_esperada"]],
+                      supuestos])
+    b = modelo.params
+    for t in supuestos.index:
+        x = variables_taylor(base.loc[:t], col_expectativas).loc[t, cols]
+        base.loc[t, "TPM"] = b["const"] + (b[cols] * x).sum()
+    return base.loc[supuestos.index, "TPM"].astype(float)

@@ -7,6 +7,8 @@ import config
 NOMBRES = {
     "F022.TPM.TIN.D001.NO.Z.D": "TPM",
     "F089.IPC.V12.15.M": "EEE_23m",
+    "F089.IPC.V12.14.M": "EEE_11m",
+    "F089.TCN.PRE.14.M": "TCN_11m",
     "F032.IMC.IND.Z.Z.EP18.Z.Z.0.M": "Imacec",
     "F032.IMC.IND.Z.Z.EP18.N03.Z.0.M": "Imacec_NM",
     "F049.DES.TAS.INE9.10.M": "Desempleo",

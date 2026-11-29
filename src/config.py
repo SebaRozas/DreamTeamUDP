@@ -41,6 +41,8 @@ SERIES_BCCH = [
     # (codigo, nombre, frecuencia, unidad, id_tema)
     ("F022.TPM.TIN.D001.NO.Z.D", "Tasa de Política Monetaria (TPM)", "D", "% anual", 4),
     ("F089.IPC.V12.15.M", "Expectativas de inflación a 23 meses (EEE, mediana)", "M", "% anual", 2),
+    ("F089.IPC.V12.14.M", "Expectativas de inflación a 11 meses (EEE, mediana)", "M", "% anual", 2),
+    ("F089.TCN.PRE.14.M", "Expectativas de tipo de cambio a 11 meses (EEE, mediana)", "M", "CLP/USD", 5),
     ("F032.IMC.IND.Z.Z.EP18.Z.Z.0.M", "Imacec (índice)", "M", "índice 2018=100", 1),
     ("F049.DES.TAS.INE9.10.M", "Tasa de desempleo nacional", "M", "%", 1),
     ("F073.TCO.PRE.Z.D", "Tipo de cambio nominal observado (CLP/USD)", "D", "CLP/USD", 5),
