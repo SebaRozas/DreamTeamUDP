@@ -32,7 +32,7 @@ de = np.sqrt(modelo.scale) * np.sqrt((1 - b["TPM_lag1"] ** (2 * h)) / (1 - b["TP
 df.index = df.index.to_timestamp()
 df["Diferencial"] = df["TPM"] - df["FedFunds"]  # indicador derivado: TPM - Fed, en pp
 
-fig = plt.figure(figsize=(14, 12))
+fig = plt.figure(figsize=(14, 12), layout="constrained")  # ajusta márgenes al guardar
 gs = fig.add_gridspec(3, 2)
 ax1, ax2 = fig.add_subplot(gs[0, 0]), fig.add_subplot(gs[0, 1])
 ax3, ax4 = fig.add_subplot(gs[1, 0]), fig.add_subplot(gs[1, 1])
@@ -89,12 +89,12 @@ ax5.legend(fontsize=8, loc="lower center", ncol=3)
 for a in [ax1, ax2, ax3, ax4, ax5]:
     a.grid(alpha=0.3)
 
-fig.text(0.01, 0.01, "Fuente: Banco Central de Chile y FRED, base coyuntura.db. Proyección: regla de Taylor "
-         "con supuestos del IPoM septiembre 2026.", fontsize=8)
-plt.tight_layout(rect=[0, 0.02, 1, 0.96])
+fig.supxlabel("Fuente: Banco Central de Chile y FRED, base coyuntura.db. Proyección: regla de Taylor "
+              "con supuestos del IPoM septiembre 2026.", fontsize=8)
 
 salida = config.RAIZ / "dashboard"
 salida.mkdir(exist_ok=True)
+fig.set_size_inches(14, 12)  # la ventana puede achicar la figura para que quepa en la pantalla
 plt.savefig(salida / "dashboard_coyuntura.png", dpi=150)
 print("Dashboard guardado en", salida / "dashboard_coyuntura.png")
 plt.show()
