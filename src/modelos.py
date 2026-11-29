@@ -176,27 +176,46 @@ def proyectar_taylor(modelo, df, supuestos, cols=X_COLS_TAYLOR, col_expectativas
     return base.loc[supuestos.index, "TPM"].astype(float)
 
 
-def escenarios_ipom(df, horizonte=24, shock_expectativas=None):
+# Dispersión de la Encuesta de Expectativas Económicas de septiembre 2026 (BCCh, recepción 9-sep-2026):
+# inflación esperada (variación 12 meses) a 11 y 23 meses, mediana y deciles 1 y 9 de 48 respuestas
+EEE_DISPERSION = {
+    "11 meses": {"mediana": 3.30, "decil 1": 2.90, "decil 9": 3.60},
+    "23 meses": {"mediana": 3.00, "decil 1": 3.00, "decil 9": 3.20},
+}
+
+
+def shocks_expectativas(horizonte=24, meses_transicion=12):
+    """Desvío de las expectativas a 11 meses en los escenarios alto y bajo, mes a mes.
+
+    El escenario alto supone que el mercado se alinea con el decil 9 de la EEE y el bajo con el
+    decil 1, medidos como distancia a la mediana. El primer mes se usa la dispersión a 11 meses;
+    en 12 meses se pasa linealmente a la dispersión a 23 meses (la expectativa a 11 meses de dentro
+    de un año corresponde a la de 23 meses de hoy) y se mantiene después.
+    """
+    d11, d23 = EEE_DISPERSION["11 meses"], EEE_DISPERSION["23 meses"]
+    peso_11 = np.clip(1 - np.arange(0, horizonte) / meses_transicion, 0, 1)
+    alto = peso_11 * (d11["decil 9"] - d11["mediana"]) + (1 - peso_11) * (d23["decil 9"] - d23["mediana"])
+    bajo = peso_11 * (d11["decil 1"] - d11["mediana"]) + (1 - peso_11) * (d23["decil 1"] - d23["mediana"])
+    return pd.DataFrame({"Alto": alto, "Bajo": bajo})
+
+
+def escenarios_ipom(df, horizonte=24):
     """Supuestos del escenario central y de los dos escenarios de riesgo del corredor de TPM del IPoM.
 
     - Alto (límite superior del corredor): inflación más persistente y economía más dinámica.
-      Expectativas a 11 meses más altas en `shock_expectativas` puntos y PIB en el techo del rango del IPoM.
+      Expectativas a 11 meses en el decil 9 de la EEE y PIB en el techo del rango del IPoM.
     - Bajo (límite inferior): demanda interna más débil y menores presiones inflacionarias.
-      Expectativas más bajas en `shock_expectativas` puntos y PIB en el piso del rango del IPoM.
-
-    shock_expectativas: por defecto, una desviación estándar de las expectativas a 11 meses fuera
-    de 2020-2023 (variación en períodos normales, sin la pandemia ni el ciclo inflacionario).
+      Expectativas en el decil 1 de la EEE y PIB en el piso del rango del IPoM.
     """
-    if shock_expectativas is None:
-        normal = ~df.index.year.isin([2020, 2021, 2022, 2023])
-        shock_expectativas = df.loc[normal, "EEE_11m"].std()
     central = supuestos_ipom(df, horizonte)
+    shocks = shocks_expectativas(horizonte)
+    shocks.index = central.index
     alto, bajo = central.copy(), central.copy()
-    alto["EEE_11m"] += shock_expectativas
-    bajo["EEE_11m"] -= shock_expectativas
+    alto["EEE_11m"] += shocks["Alto"]
+    bajo["EEE_11m"] += shocks["Bajo"]
     alto["Imacec_ia"] = [PIB_IPOM_RANGO[m.year][1] for m in central.index]
     bajo["Imacec_ia"] = [PIB_IPOM_RANGO[m.year][0] for m in central.index]
-    return {"Central": central, "Alto": alto, "Bajo": bajo}, shock_expectativas
+    return {"Central": central, "Alto": alto, "Bajo": bajo}, shocks
 
 
 def anclar_a_neutral(modelo, neutral=TASA_NEUTRAL_BCCH, imacec_largo_plazo=PIB_IPOM[2028],
