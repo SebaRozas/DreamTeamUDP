@@ -1,10 +1,7 @@
 """
-Prepara la vista consolidada que consumirá Power BI.
-
-Power BI Desktop puede conectarse directamente a SQLite mediante el
-conector ODBC (ver dashboard/README_powerbi.md). Este script crea además
-una VISTA en la base de datos con los datos ya transformados (variación
-interanual y promedio móvil), para que el modelado en Power BI sea simple.
+Crea en la base la vista vista_monitor, con variaciones interanuales y
+promedios móviles calculados en SQL. Es opcional: los notebooks y el
+dashboard usan src/preparacion.py.
 
 Uso:
     python src/exportar_powerbi.py
@@ -44,7 +41,7 @@ def main() -> None:
         conn.execute(text("DROP VIEW IF EXISTS vista_monitor"))
         conn.execute(text(VISTA))
         n = conn.execute(text("SELECT COUNT(*) FROM vista_monitor")).scalar()
-    print(f"[OK] Vista 'vista_monitor' creada ({n} filas). Conecten Power BI a data/coyuntura.db.")
+        print(f"[OK] Vista 'vista_monitor' creada ({n} filas) en data/coyuntura.db.")
 
 
 if __name__ == "__main__":
