@@ -1,48 +1,56 @@
 # Proyecto TPM: Monitor de Coyuntura y Proyección a 24 Meses
 
 ## Descripción del Proyecto
-Este proyecto analiza la trayectoria de la Tasa de Política Monetaria (TPM) del Banco Central de Chile mediante una Regla de Taylor adaptada a una economía abierta. El sistema integra la ingesta automatizada de series macroeconómicas desde las APIs oficiales del Banco Central de Chile (BCCh) y la Reserva Federal de St. Louis (FRED), almacenándolas en una base de datos relacional SQLite para su posterior análisis y modelación.
+Este proyecto analiza y proyecta la Tasa de Política Monetaria (TPM) del Banco Central de Chile a 24 meses. Compara dos modelos: una regla de Taylor para una economía abierta y un modelo ARIMA, ambos evaluados fuera de muestra contra un benchmark ingenuo. Las series se descargan automáticamente desde las APIs del Banco Central de Chile (BCCh) y de FRED, se guardan en una base SQLite y desde ahí se generan el análisis, los modelos y el dashboard.
 
-Pregunta de investigación: "¿Cuál es la trayectoria proyectada para la TPM a un horizonte de 24 meses estimada mediante indicadores macroeconómicos que permitan explicar el movimiento de la variable?”
+Pregunta de investigación: "¿Cuál es la trayectoria proyectada para la TPM a un horizonte de 24 meses estimada mediante indicadores macroeconómicos que permitan explicar el movimiento de la variable?"
 
 ## Integrantes
-* Sebastián Rozas 
-* Natalia Luco 
+* Sebastián Rozas
+* Natalia Luco
 * Sofía Vergara
 
 ## Estructura del Repositorio
 ```text
 DreamTeamUDP/
-├── data/               # Base SQLite coyuntura.db 
+├── data/                          # Base SQLite coyuntura.db (se genera, no se sube)
 ├── notebooks/
-│   └── 01_analisis_coyuntura.ipynb   # Análisis de coyuntura
+│   ├── 01_analisis_coyuntura.ipynb   # Diagnóstico de coyuntura (3 figuras y tabla)
+│   ├── 02_relaciones.ipynb           # Correlaciones de la TPM con rezagos de 0 a 12 meses
+│   ├── 03_sarima.ipynb               # Modelo ARIMA: ADF, selección por AIC/BIC, walk-forward y proyección
+│   └── Regla_Taylor.ipynb            # Regla de Taylor con rezagos de publicación
 ├── src/
 │   ├── config.py             # Catálogo de series y rutas
 │   ├── extraccion.py         # Descarga desde APIs BCCh y FRED
 │   ├── carga_db.py           # Crea el esquema y carga la base
-│   └── exportar_powerbi.py   # Crea la vista vista_monitor (variaciones calculadas en SQL)
+│   ├── preparacion.py        # Base mensual común que usan todos los notebooks
+│   ├── evaluacion.py         # Métricas (RMSE, MAE, R2 fuera de muestra), benchmark y walk-forward
+│   ├── dashboard.py          # Genera el dashboard en dashboard/
+│   ├── buscar_series.py      # Busca códigos de series en el catálogo del BCCh
+│   └── exportar_powerbi.py   # Crea la vista vista_monitor en la base (variaciones en SQL)
 ├── sql/
-│   ├── Esquema.sql        # 3 tablas: temas, series, observaciones
-│   └── Consultas.sql         # JOIN, GROUP BY y funciones de ventana
-├── .env.example        # Plantilla de credenciales
+│   ├── Esquema.sql           # 3 tablas: temas, series, observaciones
+│   └── Consultas.sql         # JOIN, GROUP BY, funciones de ventana y control de calidad
+├── dashboard/
+│   └── dashboard_coyuntura.png
+├── .env.example              # Plantilla de credenciales
 ├── requirements.txt
 └── README.md
 ```
 
-##  Requisitos
+## Requisitos
 * Python 3.11 o superior
-* `sqlite3` en la terminal
 * Credenciales gratuitas de las APIs:
   * BCCh: registro en https://si3.bcentral.cl/Siete/es/Siete/API
   * FRED: API key en https://fred.stlouisfed.org/docs/api/api_key.html
 
 ## Reproducción paso a paso
 
-¡1. Clonar el repositorio e instalar dependencias
+1. Clonar el repositorio e instalar dependencias
 ```bash
 git clone https://github.com/SebaRozas/DreamTeamUDP.git
 cd DreamTeamUDP
-python3 -m venv .venv
+python -m venv .venv
 source .venv/bin/activate        # en Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
@@ -51,7 +59,7 @@ pip install -r requirements.txt
 
 Copiar la plantilla y completar con las credenciales propias:
 ```bash
-cp .env.example .env
+cp .env.example .env             # en Windows: copy .env.example .env
 ```
 Luego editar `.env` con `BCCH_USUARIO`, `BCCH_PASSWORD` y `FRED_API_KEY`. El archivo `.env` está en `.gitignore` y **nunca** debe subirse a GitHub.
 
@@ -61,31 +69,37 @@ La extracción usa una fecha de corte fija para que todos obtengan exactamente l
 ```bash
 python src/carga_db.py --hasta 2026-10-31
 ```
-Esto descarga las series desde las APIs, crea `data/coyuntura.db` con el esquema de `sql/Esquema.sql` y carga las observaciones. Revisar en la salida que todas las series aparezcan con `[OK]`.
+Esto descarga las series, crea `data/coyuntura.db` con el esquema de `sql/Esquema.sql` y carga las observaciones. Revisar que las 12 series aparezcan con `[OK]`.
 
-Fecha de corte del proyecto es  2026-10-31. Si se omite `--hasta`, se usa la fecha de hoy y la base cambia cada día.
-
-4. Verificar las consultas SQL
+4. Verificar las consultas SQL (opcional, requiere `sqlite3`)
 ```bash
 sqlite3 data/coyuntura.db
 .read sql/Consultas.sql
 .quit
 ```
-No debe aparecer ningún `Error`.
 
-5. Ejecutar el notebook de análisis
+5. Ejecutar los notebooks en orden
 
-Abrir `notebooks/01_analisis_coyuntura.ipynb` y ejecutar todas las celdas. El notebook lee los datos desde `data/coyuntura.db`.
+Todos los notebooks cargan los datos con `cargar_panel_mensual()` de `src/preparacion.py`, que entrega la muestra común mensual entre 2011-01 y 2026-09 (el Imacec de octubre aún no estaba publicado a la fecha de corte).
 
-6. (Opcional) Crear la vista de resumen en la base
+| Orden | Notebook | Qué hace |
+|---|---|---|
+| 1 | `01_analisis_coyuntura.ipynb` | Diagnóstico de coyuntura |
+| 2 | `02_relaciones.ipynb` | Relaciones y rezagos con la TPM |
+| 3 | `03_sarima.ipynb` | Modelo ARIMA y su evaluación |
+| 4 | `Regla_Taylor.ipynb` | Regla de Taylor y su evaluación |
+
+Todos los modelos usan la misma partición: entrenamiento 2011-01 a 2023-06 y evaluación fuera de muestra desde 2023-07.
+
+6. Generar el dashboard
 ```bash
-python src/exportar_powerbi.py
+python src/dashboard.py
 ```
-Crea la vista `vista_monitor` en `data/coyuntura.db`, con variaciones interanuales y promedios móviles calculados en SQL.
+Guarda la imagen en `dashboard/dashboard_coyuntura.png`.
 
 ### Probar sin credenciales
 Para verificar que el pipeline funciona antes de tener las claves de las APIs:
 ```bash
 python src/carga_db.py --demo --hasta 2026-10-31
 ```
-Los datos del modo demo son sintéticos y sin significado económico osea que sirven solo para probar el pipeline, nunca para analizar.
+Los datos del modo demo son sintéticos y no tienen significado económico: sirven solo para probar el pipeline, nunca para analizar.
