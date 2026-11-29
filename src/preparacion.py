@@ -7,6 +7,8 @@ import config
 NOMBRES = {
     "F022.TPM.TIN.D001.NO.Z.D": "TPM",
     "F089.IPC.V12.15.M": "EEE_23m",
+    "F089.IPC.V12.14.M": "EEE_11m",
+    "F089.TCN.PRE.14.M": "TCN_11m",
     "F032.IMC.IND.Z.Z.EP18.Z.Z.0.M": "Imacec",
     "F032.IMC.IND.Z.Z.EP18.N03.Z.0.M": "Imacec_NM",
     "F049.DES.TAS.INE9.10.M": "Desempleo",
@@ -31,7 +33,7 @@ def cargar_panel_mensual():
     df = df.rename(columns=NOMBRES)[list(NOMBRES.values())]
     df.columns.name = None
 
-    # De diario a mensual (criterio del cuaderno U2-06):
+    # De diario a mensual:
     # - Dólar y WTI: promedio del mes, que es lo que se usa para indicadores macro.
     # - TPM: último dato del mes, porque es la tasa vigente al cierre; el promedio
     #   mezclaría la tasa anterior y la nueva en los meses con reunión de política.
