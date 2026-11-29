@@ -15,17 +15,20 @@ Pregunta de investigación: "¿Cuál es la trayectoria proyectada para la TPM a 
 DreamTeamUDP/
 ├── data/                          # Base SQLite coyuntura.db (se genera, no se sube)
 ├── notebooks/
-│   ├── 01_analisis_coyuntura.ipynb   # Diagnóstico de coyuntura (3 figuras y tabla)
-│   ├── 02_relaciones.ipynb           # Correlaciones de la TPM con rezagos de 0 a 12 meses
-│   ├── 03_sarima.ipynb               # Modelo ARIMA: ADF, selección por AIC/BIC, walk-forward y proyección
-│   └── Regla_Taylor.ipynb            # Regla de Taylor con rezagos de publicación
+│   ├── 01_analisis_coyuntura.ipynb      # Diagnóstico de coyuntura (3 figuras y tabla)
+│   ├── 02_relaciones.ipynb              # Correlaciones de la TPM con rezagos de 0 a 12 meses
+│   ├── 03_sarima.ipynb                  # Modelo ARIMA: ADF, selección por AIC/BIC y walk-forward
+│   ├── Regla_Taylor.ipynb               # Regla de Taylor: especificación y estimación
+│   ├── robustez_expectativas_11m.ipynb  # Comparación de versiones de la regla de Taylor
+│   └── 05_evaluacion_proyeccion.ipynb   # Tabla de métricas, proyección a 24 meses y escenarios
 ├── src/
 │   ├── config.py             # Catálogo de series y rutas
 │   ├── extraccion.py         # Descarga desde APIs BCCh y FRED
 │   ├── carga_db.py           # Crea el esquema y carga la base
 │   ├── preparacion.py        # Base mensual común que usan todos los notebooks
 │   ├── evaluacion.py         # Métricas (RMSE, MAE, R2 fuera de muestra), benchmark y walk-forward
-│   ├── dashboard.py          # Genera el dashboard en dashboard/
+│   ├── modelos.py            # Regla de Taylor, ARIMA y supuestos de proyección (IPoM)
+|   ├── dashboard.py          # Genera el dashboard en dashboard/
 │   ├── buscar_series.py      # Busca códigos de series en el catálogo del BCCh
 │   └── exportar_powerbi.py   # Crea la vista vista_monitor en la base (variaciones en SQL)
 ├── sql/
@@ -69,7 +72,7 @@ La extracción usa una fecha de corte fija para que todos obtengan exactamente l
 ```bash
 python src/carga_db.py --hasta 2026-10-31
 ```
-Esto descarga las series, crea `data/coyuntura.db` con el esquema de `sql/Esquema.sql` y carga las observaciones. Revisar que las 12 series aparezcan con `[OK]`.
+Esto descarga las series, crea `data/coyuntura.db` con el esquema de `sql/Esquema.sql` y carga las observaciones. Revisar que las 14 series aparezcan con `[OK]`.
 
 4. Verificar las consultas SQL (opcional, requiere `sqlite3`)
 ```bash
@@ -86,8 +89,10 @@ Todos los notebooks cargan los datos con `cargar_panel_mensual()` de `src/prepar
 |---|---|---|
 | 1 | `01_analisis_coyuntura.ipynb` | Diagnóstico de coyuntura |
 | 2 | `02_relaciones.ipynb` | Relaciones y rezagos con la TPM |
-| 3 | `03_sarima.ipynb` | Modelo ARIMA y su evaluación |
-| 4 | `Regla_Taylor.ipynb` | Regla de Taylor y su evaluación |
+| 3 | `03_sarima.ipynb` | Modelo ARIMA |
+| 4 | `Regla_Taylor.ipynb` | Regla de Taylor |
+| 5 | `robustez_expectativas_11m.ipynb` | Robustez de la especificación de la regla |
+| 6 | `05_evaluacion_proyeccion.ipynb` | Tabla de métricas, proyección a 24 meses y escenarios de riesgo |
 
 Todos los modelos usan la misma partición: entrenamiento 2011-01 a 2023-06 y evaluación fuera de muestra desde 2023-07.
 
@@ -95,7 +100,7 @@ Todos los modelos usan la misma partición: entrenamiento 2011-01 a 2023-06 y ev
 ```bash
 python src/dashboard.py
 ```
-Guarda la imagen en `dashboard/dashboard_coyuntura.png`.
+Guarda la imagen en `dashboard/dashboard_coyuntura.png`. El dashboard calcula el pronóstico con las mismas funciones de `src/modelos.py` que usa `05_evaluacion_proyeccion.ipynb`, así que no requiere correr los notebooks antes.
 
 ### Probar sin credenciales
 Para verificar que el pipeline funciona antes de tener las claves de las APIs:

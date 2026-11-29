@@ -5,7 +5,7 @@
 -- para la TPM a un horizonte de 24 meses estimada mediante
 -- indicadores macroeconomicos que permitan explicar el
 -- movimiento de la variable.
--- Validadas contra data/coyuntura.db con el catalogo de 12 series
+-- Validadas contra data/coyuntura.db con el catalogo de 14 series
 -- BCCh/FRED definido en el Hito 1.
 -- Tecnicas: JOIN, GROUP BY y funciones de ventana (LAG, AVG OVER).
 -- ============================================================
