@@ -125,3 +125,5 @@ if __name__ == "__main__":
     print("=== Prueba unitaria de src/evaluacion.py ===")
     print(resultados.round(4))
 
+# Verificación final de métricas OOS y validación walk-forward - Natalia Luco
+
